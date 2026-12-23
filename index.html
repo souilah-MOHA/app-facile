@@ -4,15 +4,16 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>App Facile : créer une petite application sans coder</title>
 <meta name="description" content="Crée une application avec des phrases « Quand… alors… », essaie-la tout de suite et télécharge-la.">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600&display=swap">
+<link rel="icon" href="/icone.svg">
 <style>
-:root{--fond:#f3f6f5;--carte:#fff;--encre:#12263a;--doux:#4d6072;--trait:#c3cfd3;--fort:#c2410c;--surfort:#fff;--bon:#17703f;color-scheme:light}
-@media(prefers-color-scheme:dark){:root{--fond:#0e1a26;--carte:#152535;--encre:#e8eef1;--doux:#a5b5c1;--trait:#31465a;--fort:#ff8a4c;--surfort:#14202c;--bon:#6fd39b;color-scheme:dark}}
+@font-face{font-family:Archivo;src:url(/archivo.woff2) format("woff2");font-weight:100 900;font-stretch:62% 125%;font-display:swap}
+:root{--fond:#eef4f2;--carte:#fff;--encre:#0d3336;--doux:#46666a;--trait:#bfd0cd;--fort:#0b6b6b;--surfort:#fff;--bon:#17703f;--mal:#b3261e;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--fond:#0a2a2d;--carte:#103a3e;--encre:#e9f3f1;--doux:#a9c3c1;--trait:#2f5c60;--fort:#ffcf33;--surfort:#0a2a2d;--bon:#7fdca6;--mal:#ffa79b;color-scheme:dark}}
 *{box-sizing:border-box}
-body{margin:0;background:var(--fond);color:var(--encre);font:1rem/1.55 Barlow,"Segoe UI",sans-serif}
+body{margin:0;background:var(--fond);color:var(--encre);font:1rem/1.55 Archivo,"Segoe UI",sans-serif}
 .cadre{max-width:72rem;margin:auto;padding:1.25rem}
-h1,h2,h3{font-family:"Barlow Condensed",Barlow,"Segoe UI",sans-serif;font-weight:600;line-height:1.12;margin:0;text-wrap:balance}
-h1{font-size:clamp(2rem,5vw,3rem)}h2{font-size:1.5rem;margin-bottom:.6rem}
+h1,h2,h3{font-stretch:112%;font-weight:700;line-height:1.12;margin:0;text-wrap:balance}
+h1{font-size:clamp(1.8rem,4.4vw,2.7rem);letter-spacing:-.015em}h2{font-size:1.25rem;margin-bottom:.6rem}
 p{margin:.5rem 0;max-width:65ch}.doux{color:var(--doux)}
 a{color:inherit;text-decoration-color:var(--fort);text-underline-offset:.2em}
 .carte{background:var(--carte);border:1px solid var(--trait);padding:1.1rem;min-width:0}
@@ -23,6 +24,9 @@ input,select,textarea{font:inherit;color:var(--encre);background:var(--fond);bor
 input[type=range]{padding:0;accent-color:var(--fort);background:none;border:0}
 label{display:block;font-weight:500;margin:.6rem 0 .2rem}
 .rang{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}
+.site{display:flex;flex-wrap:wrap;gap:.3rem 1.5rem;padding:.2rem 0 1.6rem;font-size:.95rem}.site a:first-child{margin-right:auto;font-weight:650;text-decoration:none}
+button,input,select,textarea,.carte{border-radius:4px}
+button:active{transform:translateY(1px)}
 [hidden]{display:none!important}
 .grille{display:grid;grid-template-columns:minmax(0,1fr) 21rem;gap:1.25rem;align-items:start;margin-top:1.25rem}
 .gauche{display:grid;gap:1.25rem}
@@ -39,7 +43,8 @@ label{display:block;font-weight:500;margin:.6rem 0 .2rem}
 </head>
 <body>
 <div class="cadre">
-  <h1>Crée ton application</h1>
+  <nav class="site" aria-label="Portfolio"><a href="/">Mohammed Souilah</a><a href="/#applications">Autres applications</a><a href="https://github.com/souilah-MOHA/app-facile">Code source</a></nav>
+    <h1>Crée ton application</h1>
   <p class="doux">Ajoute des éléments, puis écris ce qui se passe. L'application marche tout de suite dans le téléphone.</p>
   <div class="rang">
     <select id="modele" aria-label="Commencer avec un exemple" style="width:auto"></select>
@@ -153,8 +158,8 @@ function demarrer(app, racine) {
     } else if (c.type !== 'liste') v.textContent = c.texte;
     v.style.cssText = {
       titre: 'font-size:1.7rem;line-height:1.2;margin:0', texte: 'margin:0;overflow-wrap:anywhere', liste: 'list-style:none;margin:0;padding:0',
-      bouton: 'font:inherit;font-weight:600;width:100%;padding:.8rem;border:0;border-radius:.7rem;background:#c2410c;color:#fff;cursor:pointer',
-      champ: 'font:inherit;width:100%;box-sizing:border-box;padding:.7rem;border:1px solid #9fb0b7;border-radius:.6rem;background:#fff;color:#1a2530', curseur: 'width:85%;padding:0;border:0;accent-color:#c2410c',
+      bouton: 'font:inherit;font-weight:600;width:100%;padding:.8rem;border:0;border-radius:.7rem;background:#0b6b6b;color:#fff;cursor:pointer',
+      champ: 'font:inherit;width:100%;box-sizing:border-box;padding:.7rem;border:1px solid #9fb0b7;border-radius:.6rem;background:#fff;color:#1a2530', curseur: 'width:85%;padding:0;border:0;accent-color:#0b6b6b',
     }[c.type];
     boite.append(v); page.append(boite);
     vals[c.nom] = c.type === 'liste' ? 0 : c.type === 'champ' ? '' : c.texte;
