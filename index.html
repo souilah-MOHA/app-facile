@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>App Facile : créer une petite application sans coder</title>
+<meta name="description" content="Crée une application avec des phrases « Quand… alors… », essaie-la tout de suite et télécharge-la.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600&display=swap">
+<style>
+:root{--fond:#f3f6f5;--carte:#fff;--encre:#12263a;--doux:#4d6072;--trait:#c3cfd3;--fort:#c2410c;--surfort:#fff;--bon:#17703f;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--fond:#0e1a26;--carte:#152535;--encre:#e8eef1;--doux:#a5b5c1;--trait:#31465a;--fort:#ff8a4c;--surfort:#14202c;--bon:#6fd39b;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--fond);color:var(--encre);font:1rem/1.55 Barlow,"Segoe UI",sans-serif}
+.cadre{max-width:72rem;margin:auto;padding:1.25rem}
+h1,h2,h3{font-family:"Barlow Condensed",Barlow,"Segoe UI",sans-serif;font-weight:600;line-height:1.12;margin:0;text-wrap:balance}
+h1{font-size:clamp(2rem,5vw,3rem)}h2{font-size:1.5rem;margin-bottom:.6rem}
+p{margin:.5rem 0;max-width:65ch}.doux{color:var(--doux)}
+a{color:inherit;text-decoration-color:var(--fort);text-underline-offset:.2em}
+.carte{background:var(--carte);border:1px solid var(--trait);padding:1.1rem;min-width:0}
+button,.b{font:inherit;font-weight:500;color:var(--encre);background:var(--carte);border:1px solid var(--trait);padding:.5rem .85rem;cursor:pointer;min-height:2.6rem}
+button:hover{border-color:var(--fort)}button.fort{background:var(--fort);border-color:var(--fort);color:var(--surfort)}
+:focus-visible{outline:3px solid var(--fort);outline-offset:2px}
+input,select,textarea{font:inherit;color:var(--encre);background:var(--fond);border:1px solid var(--trait);padding:.5rem;width:100%;min-width:0}
+input[type=range]{padding:0;accent-color:var(--fort);background:none;border:0}
+label{display:block;font-weight:500;margin:.6rem 0 .2rem}
+.rang{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}
+[hidden]{display:none!important}
+.grille{display:grid;grid-template-columns:minmax(0,1fr) 21rem;gap:1.25rem;align-items:start;margin-top:1.25rem}
+.gauche{display:grid;gap:1.25rem}
+.tel{position:sticky;top:1rem;background:var(--encre);padding:.8rem;border-radius:2rem}
+.ecran{background:#fff;color:#1a2530;border-radius:1.35rem;min-height:30rem;max-height:75vh;overflow:auto;color-scheme:light}
+.ligne{display:grid;grid-template-columns:8rem 1fr 2fr auto;gap:.5rem;align-items:center;padding:.6rem 0;border-top:1px solid var(--trait)}
+.ligne .type{color:var(--doux)}
+.regle{padding:.8rem 0;border-top:1px solid var(--trait)}
+.regle .rang>*{width:auto;flex:1 1 8rem}.regle .rang>b,.regle .rang>button{flex:0 0 auto}
+.petit{padding:.3rem .6rem;min-height:2.6rem}
+@media(max-width:60rem){.grille{grid-template-columns:1fr}.tel{position:static;max-width:23rem;width:100%;margin:auto}}
+@media(max-width:36rem){.ligne{grid-template-columns:1fr auto}.ligne input{grid-column:1/-1}}
+</style>
+</head>
+<body>
+<div class="cadre">
+  <h1>Crée ton application</h1>
+  <p class="doux">Ajoute des éléments, puis écris ce qui se passe. L'application marche tout de suite dans le téléphone.</p>
+  <div class="rang">
+    <select id="modele" aria-label="Commencer avec un exemple" style="width:auto"></select>
+    <button id="exporter" class="fort">Télécharger l'application</button>
+    <button id="sauver">Enregistrer le projet</button>
+    <button id="ouvrir">Ouvrir un projet</button>
+    <input type="file" id="fichier" accept=".json" hidden>
+  </div>
+  <p id="message" class="doux" role="status"></p>
+  <div class="grille">
+    <div class="gauche">
+      <section class="carte">
+        <h2>1. Les éléments</h2>
+        <div class="rang" id="ajouts"></div>
+        <div id="elements" style="margin-top:.8rem"></div>
+      </section>
+      <section class="carte">
+        <h2>2. Ce qui se passe</h2>
+        <p class="doux">Écris <b>{nom}</b> pour utiliser la valeur d'un élément. Commence par <b>=</b> pour calculer, par exemple <b>= {a} * 2</b>.</p>
+        <div id="regles"></div>
+        <button id="regle" style="margin-top:.6rem">Ajouter une règle</button>
+      </section>
+    </div>
+    <div class="tel"><div class="ecran" id="ecran" aria-label="Aperçu de l'application"></div></div>
+  </div>
+  <p class="doux">L'application téléchargée est un seul fichier .html : elle s'ouvre dans le navigateur d'un ordinateur ou d'un téléphone, même sans Internet. Ce n'est pas un fichier .apk. Idée inspirée de <a href="https://appinventor.mit.edu/">MIT App Inventor</a>, code écrit à part.</p>
+</div>
+<script>
+'use strict';
+/* Moteur : utilisé dans l'aperçu ET copié tel quel dans l'application exportée. */
+function demarrer(app, racine) {
+  const vals = {}, vues = {};
+  const nombre = v => { const n = Number(String(v).trim().replace(',', '.')); return String(v).trim() !== '' && isFinite(n) ? n : null; };
+  const joli = n => String(Math.round(n * 1e6) / 1e6).replace('.', ',');
+
+  /* Petite calculatrice : + - * / et parenthèses. Pas de eval, donc pas de code caché. */
+  function calculer(s) {
+    let i = 0;
+    const saute = () => { while (s[i] === ' ') i++; };
+    const somme = () => { let v = produit(); for (saute(); s[i] === '+' || s[i] === '-'; saute()) { const o = s[i++], w = produit(); v = o === '+' ? v + w : v - w; } return v; };
+    const produit = () => { let v = signe(); for (saute(); s[i] === '*' || s[i] === '/'; saute()) { const o = s[i++], w = signe(); v = o === '*' ? v * w : v / w; } return v; };
+    const signe = () => {
+      saute();
+      if (s[i] === '-') { i++; return -signe(); }
+      if (s[i] === '(') { i++; const v = somme(); saute(); if (s[i++] !== ')') throw 0; return v; }
+      const m = /^\d+([.,]\d+)?/.exec(s.slice(i));
+      if (!m) throw 0;
+      i += m[0].length;
+      return Number(m[0].replace(',', '.'));
+    };
+    const v = somme(); saute();
+    if (i < s.length || !isFinite(v)) throw 0;
+    return v;
+  }
+  function valeur(t) {
+    t = String(t);
+    const calc = t.trim().startsWith('=');
+    const r = t.replace(/\{([^{}]+)\}/g, (tout, n) => {
+      n = n.trim();
+      if (!Object.hasOwn(vals, n)) return tout;
+      return calc ? '(' + (String(vals[n]).trim() || '0') + ')' : vals[n];
+    });
+    if (!calc) return r;
+    try { return joli(calculer(r.trim().slice(1))); } catch (e) { return 'calcul impossible'; }
+  }
+  function vrai(r) {
+    if (!r.si) return true;
+    const a = valeur(r.si), b = valeur(r.que || ''), x = nombre(a), y = nombre(b), num = x !== null && y !== null;
+    if (r.op === '>') return num && x > y;
+    if (r.op === '<') return num && x < y;
+    const egal = num ? x === y : a.trim().toLowerCase() === b.trim().toLowerCase();
+    return r.op === '!=' ? !egal : egal;
+  }
+  function agir(r) {
+    const c = app.elements.find(e => e.nom === r.cible), vue = vues[r.cible];
+    if (!c) return;
+    const v = valeur(r.valeur || '');
+    if (r.action === 'ecrire') changer(c, v);
+    else if (r.action === 'ajouter') {
+      if (c.type === 'liste') { if (v.trim()) { const li = document.createElement('li'); li.textContent = v; li.style.cssText = 'padding:.55rem 0;border-bottom:1px solid #dde4e6'; vue.append(li); vals[c.nom] = vue.children.length; } }
+      else changer(c, joli((nombre(vals[c.nom]) || 0) + (nombre(v) || 0)));
+    }
+    else if (r.action === 'vider') { if (c.type === 'liste') { vue.textContent = ''; vals[c.nom] = 0; } else changer(c, ''); }
+    else if (r.action === 'cacher') vue.parentElement.style.display = 'none';
+    else if (r.action === 'montrer') vue.parentElement.style.display = '';
+    else if (r.action === 'couleur') vue.style.color = { rouge: '#b3261e', vert: '#17703f', bleu: '#1f5fae', noir: '#1a2530' }[v.trim().toLowerCase()] || v;
+  }
+  function changer(c, v) {
+    vals[c.nom] = v;
+    const vue = vues[c.nom];
+    if ('value' in vue && vue.tagName !== 'BUTTON' && vue.tagName !== 'LI') vue.value = c.type === 'curseur' ? (nombre(v) ?? 0) : v; else vue.textContent = v;
+    if (c.type === 'curseur') { vals[c.nom] = vue.value; vue.nextSibling.textContent = vue.value; }
+  }
+  /* Les conditions sont lues avant d'agir : une règle ne perturbe pas la suivante. */
+  const quand = nom => app.regles.filter(r => r.quand === nom && vrai(r)).forEach(agir);
+
+  racine.textContent = '';
+  const page = document.createElement('div');
+  page.style.cssText = 'padding:1.5rem 1.15rem;font:1.05rem/1.5 system-ui,sans-serif;display:grid;gap:1rem';
+  racine.append(page);
+  for (const c of app.elements) {
+    const boite = document.createElement('div');
+    const bal = { titre: 'h1', texte: 'p', bouton: 'button', champ: 'input', curseur: 'input', liste: 'ul' }[c.type];
+    const v = document.createElement(bal);
+    vues[c.nom] = v;
+    if (c.type === 'champ' || c.type === 'curseur') {
+      const l = document.createElement('label');
+      l.textContent = c.texte; l.style.cssText = 'display:block;font-weight:600;margin-bottom:.3rem';
+      v.setAttribute('aria-label', c.texte || c.nom);
+      boite.append(l);
+    } else if (c.type !== 'liste') v.textContent = c.texte;
+    v.style.cssText = {
+      titre: 'font-size:1.7rem;line-height:1.2;margin:0', texte: 'margin:0;overflow-wrap:anywhere', liste: 'list-style:none;margin:0;padding:0',
+      bouton: 'font:inherit;font-weight:600;width:100%;padding:.8rem;border:0;border-radius:.7rem;background:#c2410c;color:#fff;cursor:pointer',
+      champ: 'font:inherit;width:100%;box-sizing:border-box;padding:.7rem;border:1px solid #9fb0b7;border-radius:.6rem;background:#fff;color:#1a2530', curseur: 'width:85%;padding:0;border:0;accent-color:#c2410c',
+    }[c.type];
+    boite.append(v); page.append(boite);
+    vals[c.nom] = c.type === 'liste' ? 0 : c.type === 'champ' ? '' : c.texte;
+    if (c.type === 'curseur') {
+      v.type = 'range'; v.min = 0; v.max = 100; v.value = 50; vals[c.nom] = '50';
+      const o = document.createElement('output'); o.textContent = '50'; o.style.marginLeft = '.6rem'; boite.append(o);
+      v.oninput = () => { vals[c.nom] = v.value; o.textContent = v.value; quand(c.nom); };
+    } else if (c.type === 'champ') v.oninput = () => { vals[c.nom] = v.value; quand(c.nom); };
+    else if (c.type === 'bouton') v.onclick = () => quand(c.nom);
+  }
+  quand('*');
+}
+
+const $ = i => document.getElementById(i);
+const TYPES = { titre: 'Titre', texte: 'Texte', bouton: 'Bouton', champ: 'Champ à remplir', curseur: 'Curseur', liste: 'Liste' };
+const ACTIONS = { ecrire: 'écrire dans', ajouter: 'ajouter à', vider: 'vider', cacher: 'cacher', montrer: 'montrer', couleur: 'changer la couleur de' };
+const E = (type, nom, texte = '') => ({ type, nom, texte });
+const Q = (quand, action, cible, valeur = '', si = '', op = '=', que = '') => ({ quand, action, cible, valeur, si, op, que });
+const MODELES = {
+  'Compteur': { elements: [E('titre', 'titre', 'Compteur'), E('texte', 'total', '0'), E('bouton', 'plus', 'Ajouter 1'), E('bouton', 'zero', 'Remettre à zéro')], regles: [Q('plus', 'ajouter', 'total', '1'), Q('zero', 'ecrire', 'total', '0')] },
+  'Loi d’Ohm': { elements: [E('titre', 'titre', 'Loi d’Ohm'), E('champ', 'R', 'Résistance (ohms)'), E('champ', 'I', 'Courant (ampères)'), E('bouton', 'calcul', 'Calculer la tension'), E('texte', 'U', ''), E('texte', 'reponse', '')], regles: [Q('*', 'cacher', 'U'), Q('calcul', 'ecrire', 'U', '= {R} * {I}'), Q('calcul', 'ecrire', 'reponse', 'La tension est {U} V.')] },
+  'Liste de tâches': { elements: [E('titre', 'titre', 'Mes tâches'), E('champ', 'tache', 'Nouvelle tâche'), E('bouton', 'ajout', 'Ajouter'), E('liste', 'liste'), E('bouton', 'vide', 'Tout effacer')], regles: [Q('ajout', 'ajouter', 'liste', '{tache}'), Q('ajout', 'vider', 'tache'), Q('vide', 'vider', 'liste')] },
+  'Arroser ou non ?': { elements: [E('titre', 'titre', 'Faut-il arroser ?'), E('curseur', 'humidite', 'Humidité du sol (%)'), E('texte', 'avis', 'Déplace le curseur.')], regles: [Q('humidite', 'ecrire', 'avis', 'Sol sec : arrose.', '{humidite}', '<', '40'), Q('humidite', 'couleur', 'avis', 'rouge', '{humidite}', '<', '40'), Q('humidite', 'ecrire', 'avis', 'Sol assez humide : attends.', '{humidite}', '>', '39'), Q('humidite', 'couleur', 'avis', 'vert', '{humidite}', '>', '39')] },
+  'Application vide': { elements: [E('titre', 'titre', 'Mon application')], regles: [] },
+};
+let app;
+const CLE = 'app-facile:v1';
+
+function mk(tag, props = {}, ...enfants) { const e = Object.assign(document.createElement(tag), props); e.append(...enfants); return e; }
+function choix(options, val, set, nom) {
+  const s = mk('select', { ariaLabel: nom });
+  for (const [v, t] of options) s.append(mk('option', { value: v, textContent: t }));
+  s.value = val; s.onchange = () => { set(s.value); tout(); };
+  return s;
+}
+function saisie(val, set, nom, ph = '') { const i = mk('input', { value: val || '', placeholder: ph, ariaLabel: nom }); i.oninput = () => { set(i.value); apercu(); }; return i; }
+
+function valide(p) {
+  const t = v => typeof v === 'string' && v.length < 2000;
+  return p && Array.isArray(p.elements) && Array.isArray(p.regles) && p.elements.length < 200 && p.elements.every(e => Object.hasOwn(TYPES, e.type) && t(e.nom) && t(e.texte)) && new Set(p.elements.map(e => e.nom)).size === p.elements.length &&
+    p.regles.every(r => t(r.quand) && t(r.cible) && Object.hasOwn(ACTIONS, r.action) && [r.valeur, r.si, r.op, r.que].every(t));
+}
+function apercu() { demarrer(app, $('ecran')); try { localStorage.setItem(CLE, JSON.stringify(app)); } catch (e) { /* stockage indisponible */ } }
+function dire(t) { $('message').textContent = t; }
+
+function renommer(e, nouveau, champ) {
+  nouveau = nouveau.trim();
+  if (!nouveau || /[{}*]/.test(nouveau) || app.elements.some(x => x !== e && x.nom === nouveau)) { champ.value = e.nom; dire('Choisis un nom unique, sans accolades ni étoile.'); return; }
+  const vieux = '{' + e.nom + '}';
+  for (const r of app.regles) {
+    if (r.quand === e.nom) r.quand = nouveau;
+    if (r.cible === e.nom) r.cible = nouveau;
+    for (const k of ['valeur', 'si', 'que']) r[k] = r[k].split(vieux).join('{' + nouveau + '}');
+  }
+  e.nom = nouveau; dire(''); tout();
+}
+function tout() {
+  const el = $('elements'); el.textContent = '';
+  app.elements.forEach((e, i) => {
+    const nom = mk('input', { value: e.nom, ariaLabel: 'Nom de l’élément' });
+    nom.onchange = () => renommer(e, nom.value, nom);
+    const haut = mk('button', { className: 'petit', textContent: '↑', ariaLabel: 'Monter ' + e.nom, disabled: !i, onclick: () => { [app.elements[i - 1], app.elements[i]] = [e, app.elements[i - 1]]; tout(); } });
+    const sup = mk('button', { className: 'petit', textContent: 'Supprimer', onclick: () => { app.elements.splice(i, 1); app.regles = app.regles.filter(r => r.quand !== e.nom && r.cible !== e.nom); tout(); } });
+    el.append(mk('div', { className: 'ligne' }, mk('span', { className: 'type', textContent: TYPES[e.type] }), nom, e.type === 'liste' ? mk('span', { className: 'doux', textContent: 'se remplit avec une règle' }) : saisie(e.texte, v => { e.texte = v; }, 'Texte affiché', 'Texte affiché'), mk('div', { className: 'rang' }, haut, sup)));
+  });
+  const rg = $('regles'); rg.textContent = '';
+  const noms = app.elements.map(e => [e.nom, e.nom]);
+  const decl = [['*', 'l’application s’ouvre'], ...app.elements.filter(e => ['bouton', 'champ', 'curseur'].includes(e.type)).map(e => [e.nom, `${e.nom} ${e.type === 'bouton' ? 'est touché' : 'change'}`])];
+  app.regles.forEach((r, i) => {
+    const l1 = mk('div', { className: 'rang' }, mk('b', { textContent: 'Quand' }), choix(decl, r.quand, v => { r.quand = v; }, 'Quand'), mk('b', { textContent: 'alors' }), choix(Object.entries(ACTIONS), r.action, v => { r.action = v; }, 'Action'), choix(noms, r.cible, v => { r.cible = v; }, 'Élément'));
+    if (['ecrire', 'ajouter', 'couleur'].includes(r.action)) l1.append(saisie(r.valeur, v => { r.valeur = v; }, 'Valeur', r.action === 'couleur' ? 'rouge, vert, bleu ou noir' : 'texte ou = calcul'));
+    const l2 = mk('div', { className: 'rang', style: 'margin-top:.5rem' }, mk('b', { textContent: 'seulement si' }), saisie(r.si, v => { r.si = v; }, 'Condition', 'facultatif, ex. {age}'), choix([['=', 'est égal à'], ['!=', 'est différent de'], ['>', 'est plus grand que'], ['<', 'est plus petit que']], r.op, v => { r.op = v; }, 'Comparaison'), saisie(r.que, v => { r.que = v; }, 'Valeur comparée'), mk('button', { className: 'petit', textContent: 'Supprimer', onclick: () => { app.regles.splice(i, 1); tout(); } }));
+    rg.append(mk('div', { className: 'regle' }, l1, l2));
+  });
+  apercu();
+}
+for (const [t, l] of Object.entries(TYPES)) $('ajouts').append(mk('button', { textContent: '+ ' + l, onclick: () => {
+  let n = 1; while (app.elements.some(e => e.nom === t + n)) n++;
+  app.elements.push(E(t, t + n, t === 'liste' ? '' : l)); tout();
+} }));
+$('regle').onclick = () => { if (!app.elements.length) return dire('Ajoute d’abord un élément.'); app.regles.push(Q((app.elements.find(e => e.type === 'bouton') || { nom: '*' }).nom, 'ecrire', app.elements[0].nom, 'Bonjour')); tout(); };
+$('modele').append(mk('option', { value: '', textContent: 'Commencer avec un exemple' }), ...Object.keys(MODELES).map(m => mk('option', { value: m, textContent: m })));
+$('modele').onchange = () => { const m = MODELES[$('modele').value]; $('modele').value = ''; if (m && confirm('Remplacer l’application actuelle par cet exemple ?')) { app = structuredClone(m); tout(); } };
+
+function telecharger(texte, nom, type) { const a = mk('a', { href: URL.createObjectURL(new Blob([texte], { type })), download: nom }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }
+const nomFichier = () => ((app.elements.find(e => e.type === 'titre') || {}).texte || 'application').normalize('NFD').replace(/[^\w]+/g, '-').replace(/^-|-$/g, '').toLowerCase() || 'application';
+function pageExportee() {
+  const titre = ((app.elements.find(e => e.type === 'titre') || {}).texte || 'Mon application').replace(/[&<]/g, c => ({ '&': '&amp;', '<': '&lt;' }[c]));
+  return `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${titre}</title></head><body style="margin:0 auto;max-width:32rem;background:#fff;color:#1a2530"><div id="app"></div><script>${demarrer}\ndemarrer(${JSON.stringify(app).replace(/</g, '\\u003c')}, document.getElementById('app'));<\/script></body></html>`;
+}
+$('exporter').onclick = () => { telecharger(pageExportee(), nomFichier() + '.html', 'text/html'); dire('Application téléchargée. Ouvre le fichier .html pour l’utiliser.'); };
+$('sauver').onclick = () => { telecharger(JSON.stringify(app, null, 2), nomFichier() + '.json', 'application/json'); dire('Projet enregistré. Tu pourras le rouvrir ici.'); };
+$('ouvrir').onclick = () => $('fichier').click();
+$('fichier').onchange = async ev => { const f = ev.target.files[0]; ev.target.value = ''; if (!f) return; try { const p = JSON.parse(await f.text()); if (!valide(p)) throw 0; app = p; tout(); dire('Projet ouvert.'); } catch (e) { dire('Ce fichier n’est pas un projet App Facile.'); } };
+try { const p = JSON.parse(localStorage.getItem(CLE)); if (valide(p)) app = p; } catch (e) { /* rien d'enregistré */ }
+app = app || structuredClone(MODELES['Arroser ou non ?']);
+tout();
+</script>
+</body>
+</html>
